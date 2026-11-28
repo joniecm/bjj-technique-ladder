@@ -1,0 +1,11 @@
+{
+  "name": "bjj-od-podstaw",
+  "private": true,
+  "description": "Ścieżka nauki BJJ z fragmentami playlisty Absolute MMA St Kilda",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "start": "python3 -m http.server 8080 --directory site"
+  }
+}

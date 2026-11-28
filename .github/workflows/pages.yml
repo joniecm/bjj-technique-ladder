@@ -1,0 +1,61 @@
+# Walidacja przy każdym pushu i PR; budowa i wdrożenie na GitHub Pages przy pushu do main.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Walidacja danych
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Sprawdź dane kursu i pliki strony
+        run: node scripts/validate.mjs
+
+  build:
+    name: Budowa artefaktu Pages
+    needs: validate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v6
+      - name: Przygotuj _site (wersja w adresach skryptów)
+        run: |
+          cp -r site _site
+          ver="${GITHUB_SHA::7}"
+          sed -i -E "s#src=\"(course|data|app)\.js\"#src=\"\1.js?v=${ver}\"#g" _site/index.html
+          test "$(grep -c "?v=${ver}" _site/index.html)" -eq 3
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Wdrożenie na GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
